@@ -6,7 +6,7 @@
  * 退出直接刷新页面：卡算不算「我的」、卡册、页头都跟着登录状态变，重来一遍最不容易漏。
  */
 
-import { account, loginHref, logout, myKeys, ownedCards, requestKey, revokeKey, unclaimedCards } from './api';
+import { account, loginHref, logout, myKeys, ownedCards, requestKey, revokeKey, savedCards, unclaimedCards } from './api';
 import type { MyKeys } from '../../src/api';
 import { lang, onLangChange, t } from '../../src/i18n';
 import { openAlbums } from './albums-ui';
@@ -148,6 +148,7 @@ function albumSection(signedIn: boolean): HTMLElement {
     openAlbums();
   });
   const unclaimed = unclaimedCards().length;
+  const saved = savedCards().length;
   const summary = signedIn
     ? t(unclaimed ? 'account.cardsUnclaimed' : 'account.cards', { n: ownedCards().length - unclaimed, m: unclaimed })
     : t('account.localCards', { n: ownedCards().length });
@@ -155,7 +156,16 @@ function albumSection(signedIn: boolean): HTMLElement {
     'section',
     { className: 'account__section' },
     el('h3', { textContent: t(signedIn ? 'albums.titleOnline' : 'albums.title') }),
-    el('div', { className: 'api__row' }, el('span', { className: 'api__info', textContent: summary }), albums),
+    el(
+      'div',
+      { className: 'api__row' },
+      el(
+        'div',
+        { className: 'api__info', textContent: summary },
+        saved ? el('div', { textContent: t('saved.count', { n: saved }) }) : null,
+      ),
+      albums,
+    ),
   );
 }
 

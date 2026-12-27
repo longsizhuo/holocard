@@ -74,6 +74,10 @@ export interface Me {
   user: Account | null;
   /** 账号名下还在的卡，最新的在前；没登录是空的 */
   cards: string[];
+  /** 收藏不授予原卡的管理权，不能并入 cards */
+  saved: string[];
+  /** 请求带了 ?card=<id> 且该卡可供收藏 */
+  canSave: boolean;
 }
 
 /** POST /api/me/claim → 200：认领成功的卡 */

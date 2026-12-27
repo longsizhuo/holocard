@@ -105,7 +105,7 @@ holocard/
 | `api.ts` | 分层服务的客户端：提交与轮询、删除口令记录、分享、作者配置、账号与 key 接口。判断何时回退到浏览器端流水线 |
 | `deck.ts` | 首页卡带：本次访问的卡左右切换，上传时先放卡包，开包后换成新卡 |
 | `pack.ts` / `pack-gl.ts` / `pack-art.ts` | 卡包。`pack.ts` 是共用接口与外壳；`pack-gl.ts` 是 WebGL 三维铝箔袋；`pack-art.ts` 是无 WebGL 时的平面版图案 |
-| `albums-ui.ts` | 「我的卡册」：本设备做过的卡（登录后加上账号名下的卡），原生 `<dialog>`，打开即为网格 |
+| `albums-ui.ts` | 「我的卡册」：本设备做过的卡、登录后的账号卡与收藏链接，原生 `<dialog>`，打开即为网格 |
 | `account-ui.ts` | 个人中心：登录账号、退出、卡册入口，以及对外接口 key 的申请、用量与吊销 |
 | `export.ts` | 导出动图：按设备选择 GIF / 动态照片 / APNG，提交并等待服务端生成；分层 PSD 也走这里 |
 | `sfx.ts` | 开包音效，用 Web Audio 实时合成，开关保存在本机 |
@@ -161,7 +161,7 @@ holocard/
 | `routes/cards.ts` | 网页的卡片接口：上传、任务状态、分享、导出、作者配置、删除、层文件与缩略图、`/models/` 权重 |
 | `routes/static.ts` | 路由表的最后一条，网站本身：按语言发页面、首页与分享页的 OG 标签、`robots.txt`、`sitemap.xml`、文档目录补斜杠 |
 | `routes/service.ts` | 健康检查 `GET /api/health`、性能埋点 `POST /api/perf` |
-| `routes/account.ts` | `/auth/*` 登录与退出，`/api/me/*` 当前账号、认领与个人中心的 API key |
+| `routes/account.ts` | `/auth/*` 登录与退出，`/api/me/*` 当前账号、认领、收藏与个人中心的 API key |
 | `routes/v1.ts` | 对外接口 `/v1` |
 | `routes/cardmask.ts` | 卡面遮罩 `/api/cardmask`：上传、状态、遮罩文件 |
 | `routes/lineart.ts` | 线稿提取 `/api/lineart`：上传、状态、线稿与主体遮罩 |
@@ -211,7 +211,7 @@ npm 包 `@holocard/player` 的发布目录：`package.json`、`README.md`、示�
 | 路径 | 模式 | 说明 |
 |---|---|---|
 | `/` | `demo` | 首页卡带，可上传、调参 |
-| `/c/<id>` | `card` | 分享的卡片。本设备首次打开时先显示卡包（记录在 `localStorage` 的 `holocard:seen`） |
+| `/c/<id>` | `card` | 分享的卡片。已收藏的卡直接显示，其他人分享的未收藏卡在本设备首次打开时先显示卡包（记录在 `localStorage` 的 `holocard:seen`） |
 | `/render/<id>` | `render` | 无界面的渲染页，固定姿态，供服务端截分享图与导出动图；不加载埋点 |
 
 服务端发送页面时按请求语言替换静态文字，并为 `/c/<id>` 注入该卡片的 OG / Twitter 标签。
@@ -255,7 +255,7 @@ onnxruntime-node 的推理同步运行在调用线程上，切层与补全是纯
 |---|---|
 | 未分享 | 自创建起 `HOLOCARD_TTL_MS`（默认 7 天） |
 | 已分享 | 自最后一次访问起计算，访问量每翻一番多留一档（7 天 × 2ⁿ），最多 5 档，即 112 天 |
-| 归入账号的卡 | 不过期 |
+| 归入账号的自有卡 | 不过期 |
 | 对外接口的卡 | 提交后 24 小时 |
 
 ### 卡片主人与鉴权
@@ -291,7 +291,8 @@ onnxruntime-node 的推理同步运行在调用线程上，切层与补全是纯
 | `GET /auth/login` | 生成 state 与 PKCE verifier，跳转到 IH 授权页 |
 | `GET /auth/callback` | 校验 state，用授权码、client secret 与 PKCE verifier 向 IH 后端换取用户信息，建立会话 |
 | `POST /auth/logout` | 注销会话 |
-| `GET /api/me` | 是否启用登录、当前账号、账号名下仍有效的卡 |
+| `GET /api/me` | 是否启用登录、当前账号、自有卡 `cards` 与收藏链接 `saved` 分开返回。带 `?card=<id>` 时，`canSave` 表示该卡是否可收藏 |
+| `PUT` / `DELETE /api/me/saved/<id>` | 同源登录会话收藏或取消收藏。关联写入 `saved_cards`，每账号每卡一条，仅可收藏别人已分享且可用的网页卡 |
 | `POST /api/me/claim` | 凭口令把本设备上的卡认领到账号下，认领后原口令作废 |
 | `GET` / `POST /api/me/keys`、`DELETE /api/me/keys/<id>` | 个人中心的对外接口 key：查看用量、申请（每个账号最多 10 个，共用额度）、吊销 |
 

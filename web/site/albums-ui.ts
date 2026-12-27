@@ -1,5 +1,5 @@
 /**
- * 我的卡册：这台设备上做过的卡，登录了再加上账号名下的卡，网格排列，最新的在前。
+ * 我的卡册：这台设备上做过的卡，登录后还会分别列出账号名下的卡和收藏，网格排列，最新的在前。
  *
  * 不登录时，数据就是删除口令那份记录（api.ts 的 holocard:owned），只在这台设备的浏览器里。
  * 登录（用 involutionhell 账号，可选）以后账号名下的卡也在这里；这台设备上还没放进账号的，上面有个勾选认领的框。
@@ -9,7 +9,7 @@
  * 打开就是网格。以前每次先出一个卡包、点开才发牌（带音效），有用户没点开，以为卡全没了，在工位上还被音效吓到，去掉了。
  */
 
-import { account, claimCards, loginHref, logout, ownedCards, unclaimedCards } from './api';
+import { account, claimCards, loginHref, logout, ownedCards, savedCards, unclaimedCards } from './api';
 import { onLangChange, t } from '../../src/i18n';
 import { track } from './track';
 
@@ -128,29 +128,35 @@ function claimBox(): HTMLElement | null {
   );
 }
 
-function render(): void {
-  if (!body) return;
-  const cards = ownedCards().map((cardId, index) =>
+function cardGrid(ids: string[]): HTMLElement | null {
+  const cards = ids.map((cardId, index) =>
     el(
       'div',
       { className: 'acard' },
-      // 点进去就是这张卡的页面，分享、导出、删除都在那里。
+      // 每张卡的操作都在详情页，只有作者能管理原卡。
       // 链接里只有一张装饰性的缩略图，要给个名字，读屏软件才念得出这是什么
       el('a', { href: `${BASE}c/${cardId}`, ariaLabel: t('albums.cardN', { n: index + 1 }) }, thumb(cardId)),
     ),
   );
-  const grid = cards.length ? el('div', { className: 'albums__grid' }, ...cards) : null;
+  return cards.length ? el('div', { className: 'albums__grid' }, ...cards) : null;
+}
+
+function render(): void {
+  if (!body) return;
+  const grid = cardGrid(ownedCards());
+  const saved = cardGrid(savedCards());
   // 登录了就是「在线卡册」，名字本身说明了卡在账号里，不再另配一句说明；空的时候才提示怎么放进来
   const signedIn = account().user !== null;
   const intro = signedIn
-    ? cards.length ? null : 'albums.accountEmpty'
-    : cards.length ? 'albums.mineHint' : 'albums.mineEmpty';
+    ? grid || saved ? null : 'albums.accountEmpty'
+    : grid ? 'albums.mineHint' : 'albums.mineEmpty';
   body.replaceChildren(
     el('h2', { id: TITLE_ID, textContent: t(signedIn ? 'albums.titleOnline' : 'albums.title') }),
     accountBox() ?? '',
     intro ? el('p', { className: 'albums__intro', textContent: t(intro) }) : '',
-    ...(grid ? [grid] : []),
   );
+  if (grid) body.append(grid);
+  if (saved) body.append(el('section', { className: 'account__section' }, el('h3', { textContent: t('saved.title') }), saved));
 }
 
 /** 挂到页面上已有的 <dialog> */

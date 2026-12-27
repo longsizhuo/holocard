@@ -14,6 +14,7 @@
 
 import type { Account, ApiErrorBody, Claimed, JobCreated, JobStatus, KeyCreated, Me, MyKeys } from '../../src/api';
 import { lang, type MessageKey } from '../../src/i18n';
+import { route } from './route';
 import type { CardConfig } from '../../src/format/config';
 
 /** 这个部署没有分层服务。只有这种情况调用方才回退到浏览器端 */
@@ -360,6 +361,32 @@ export async function shareCard(id: string): Promise<void> {
 let me: { login: boolean; user: Account | null } = { login: false, user: null };
 /** 账号名下还在的卡，最新的在前 */
 let accountCards: string[] = [];
+let saved: string[] = [];
+let canSaveShared = false;
+
+export function isSaved(id: string): boolean {
+  return saved.includes(id);
+}
+
+/** 本机持有口令的卡已经在卡册里，避免在收藏区重复显示。 */
+export function savedCards(): string[] {
+  const mine = new Set(ownedCards());
+  return saved.filter((id) => !mine.has(id));
+}
+
+export function canSaveCard(id: string): boolean {
+  return canSaveShared && route.mode === 'card' && route.id === id && !isMine(id);
+}
+
+export async function setCardSaved(id: string, save: boolean): Promise<void> {
+  const res = await fetch(`${import.meta.env.BASE_URL}api/me/saved/${id}`, {
+    method: save ? 'PUT' : 'DELETE',
+    headers: apiHeaders(),
+  });
+  if (!res.ok) throw await apiError(res, `HTTP ${res.status}`);
+  saved = saved.filter((card) => card !== id);
+  if (save) saved.unshift(id);
+}
 
 export function account(): { login: boolean; user: Account | null } {
   return me;
@@ -368,11 +395,14 @@ export function account(): { login: boolean; user: Account | null } {
 /** 问一下服务端现在是谁。慢了不等：首屏不能被它卡住，超时就先按没登录算 */
 export async function loadMe(timeoutMs = 2000): Promise<void> {
   try {
-    const res = await fetch(`${import.meta.env.BASE_URL}api/me`, { signal: AbortSignal.timeout(timeoutMs) });
+    const query = route.mode === 'card' && route.id ? `?card=${route.id}` : '';
+    const res = await fetch(`${import.meta.env.BASE_URL}api/me${query}`, { signal: AbortSignal.timeout(timeoutMs) });
     if (!res.ok) return;
     // 老版本服务端可能少字段，逐个兜底
     const body = (await res.json()) as Partial<Me>;
     me = { login: body.login === true, user: body.user ?? null };
+    saved = me.user && Array.isArray(body.saved) ? body.saved.filter((id) => typeof id === 'string' && /^[0-9a-f-]{36}$/.test(id)) : [];
+    canSaveShared = me.login && body.canSave === true;
     accountCards = Array.isArray(body.cards) ? body.cards.filter((id): id is string => typeof id === 'string') : [];
   } catch {
     // 没有服务端（纯静态托管）、网络慢：按没登录算
@@ -388,6 +418,7 @@ export async function logout(): Promise<void> {
   await fetch(`${import.meta.env.BASE_URL}auth/logout`, { method: 'POST', headers: apiHeaders() }).catch(() => undefined);
   me = { ...me, user: null };
   accountCards = [];
+  saved = [];
 }
 
 /** 登录着刚做好的卡：服务端已经把它归到账号下了，卡册里马上要有 */
