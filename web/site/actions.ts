@@ -1,7 +1,7 @@
-/** 面板上对这张卡的操作：分享、删除、导出动图、分层 PSD 和 3D 模型 */
+/** 面板上对这张卡的操作：收藏、分享、删除、导出动图、分层 PSD 和 3D 模型 */
 
 import { lang, t, type Lang, type MessageKey } from '../../src/i18n';
-import { deleteCard, isMine, shareCard } from './api';
+import { account, canSaveCard, deleteCard, isMine, isSaved, loginHref, setCardSaved, shareCard } from './api';
 import { hideCardText } from './card-text';
 import { forgetSession } from './deck';
 import {
@@ -18,6 +18,9 @@ import { track } from './track';
 import { current, flushSave } from './tuning';
 import { clearText, describeError, need, setText, status } from './text';
 
+const saveBox = need<HTMLDivElement>('#save-card');
+const saveBtn = need<HTMLButtonElement>('#save-card-btn');
+const saveHint = need<HTMLElement>('#save-card-hint');
 const shareBox = need<HTMLDivElement>('#share');
 const shareBtn = need<HTMLButtonElement>('#share-btn');
 const shareResult = need<HTMLDivElement>('#share-result');
@@ -65,6 +68,9 @@ export function showActions(id: string | null): void {
   // 卡片页（/c/<id>）上只给卡的主人：做完卡地址栏就换成了卡片链接，主人刷新后落在这里
   shareBox.hidden =
     id === null || route.mode === 'render' || (route.mode === 'card' && !isMine(id));
+  saveBox.hidden = !id || !canSaveCard(id);
+  clearText(saveHint);
+  if (id && !saveBox.hidden) labelSaveButton(id);
   shareResult.hidden = true;
   shareBtn.disabled = false;
   setText(shareBtn, 'share.create');
@@ -79,6 +85,7 @@ export function showActions(id: string | null): void {
 
 export function hideActions(): void {
   hideCardText();
+  saveBox.hidden = true;
   shareBox.hidden = true;
   exportBox.hidden = true;
   ownerBox.hidden = true;
@@ -89,7 +96,34 @@ export function relabelActions(next: Lang): void {
   if (current.id && !shareResult.hidden) shareUrlInput.value = shareUrl(current.id, next);
 }
 
-// ---------- 分享与删除 ----------
+// ---------- 收藏、分享与删除 ----------
+
+function labelSaveButton(id: string): void {
+  setText(saveBtn, !account().user ? 'saved.login' : isSaved(id) ? 'saved.remove' : 'saved.add');
+}
+
+async function toggleSaved(): Promise<void> {
+  const id = current.id;
+  if (!id || !canSaveCard(id) || saveBtn.disabled) return;
+  if (!account().user) {
+    // 回来后仍由用户确认收藏，打开链接或登录本身不会写入卡册。
+    location.assign(loginHref(`${import.meta.env.BASE_URL}c/${id}?lang=${lang()}`));
+    return;
+  }
+  const save = !isSaved(id);
+  saveBtn.disabled = true;
+  clearText(saveHint);
+  try {
+    await setCardSaved(id, save);
+    if (current.id !== id) return;
+    labelSaveButton(id);
+    setText(saveHint, save ? 'saved.added' : 'saved.removed');
+  } catch (error) {
+    if (current.id === id) setText(saveHint, 'saved.failed', { message: describeError(error) });
+  } finally {
+    saveBtn.disabled = false;
+  }
+}
 
 /**
  * 把这张卡转为分享状态（保留期改按访问续期，见 server/store/cards.ts 的 expiresAt），并拿到分享链接。
@@ -278,6 +312,7 @@ async function doExportFile(format: 'psd' | 'glb'): Promise<void> {
   }
 }
 
+saveBtn.addEventListener('click', () => void toggleSaved());
 shareBtn.addEventListener('click', () => void doShare());
 exportBtn.addEventListener('click', () => void doExport());
 psdBtn.addEventListener('click', () => void doExportFile('psd'));

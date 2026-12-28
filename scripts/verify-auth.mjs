@@ -4,6 +4,7 @@
  * 自己起一个假的 IH（授权页直接放行、换码按协议校验 secret、一次性、PKCE），
  * 再用临时目录起一个服务端去连它，会真的分一张卡（半分钟到一分钟）。核对：
  *   - 登录：state cookie、换码、会话 cookie 的属性；state 对不上、码用第二次都登不进；next 只认本站路径
+ *   - 收藏：已分享的卡才能收藏，登录后跨设备可见，收藏和认领独立，作者删除后消失
  *   - 归属：登录着做的卡不给口令、归到账号下；兄弟子域借会话传的图不归；认会话改东西只认本站页面发的
  *   - 认领：凭口令认领、认领后旧口令作废；口令不对、别人的卡不认
  *   - 别的账号动不了；退出后会话作废；放进账号的卡不过期
@@ -20,6 +21,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -81,6 +83,9 @@ const work = mkdtempSync(join(tmpdir(), 'holocard-auth-'));
 const env = {
   ...process.env,
   HOLOCARD_PORT: String(port),
+  HOLOCARD_CONCURRENCY: '1',
+  HOLOCARD_AUTH_FAKE: '0',
+  HOLOCARD_WEB_DIR: '',
   HOLOCARD_PUBLIC_ORIGIN: BASE,
   HOLOCARD_OUT_DIR: join(work, 'layers'),
   HOLOCARD_DB: join(work, 'holocard.db'),
@@ -159,7 +164,7 @@ const me = async (b) => (await b.call('/api/me')).json();
 
 // ---------- 没登录 ----------
 const alice = browser();
-assert.deepEqual(await me(alice), { login: true, user: null, cards: [] });
+assert.deepEqual(await me(alice), { login: true, user: null, cards: [], saved: [], canSave: false });
 const anon = await upload(alice);
 assert.equal(anon.status, 202);
 const cardA = await anon.json();
@@ -274,9 +279,37 @@ const share = (b, site) => b.call(`/api/cards/${cardC.id}/share`, { method: 'POS
 assert.equal((await share(bob)).status, 403, '别的账号不能分享');
 assert.equal((await share(alice, 'same-site')).status, 403, '兄弟子域借会话不能分享');
 assert.equal((await share(alice, null)).status, 403, '没有 Sec-Fetch-Site 的不认会话');
+const save = (b, method = 'PUT', site = 'same-origin') => b.call(`/api/me/saved/${cardC.id}`, { method, site });
+const canSave = async (b) => (await (await b.call(`/api/me?card=${cardC.id}`)).json()).canSave;
+assert.equal(await canSave(bob), false);
+assert.equal((await save(bob)).status, 404, '未分享的卡不能收藏');
 const shared = await share(alice);
 assert.equal(shared.status, 200, '主人登录着能分享');
 assert.equal((await shared.json()).expiresAt, null, '放进账号的卡不过期');
+assert.equal(await canSave(alice), false);
+assert.equal(await canSave(bob), true);
+assert.equal(await canSave(stranger), true, '未登录访客可看到登录收藏入口');
+assert.equal((await save(alice)).status, 404, '自己名下的卡不能重复收藏');
+assert.equal((await save(stranger)).status, 401);
+assert.equal((await save(stranger, 'DELETE')).status, 401);
+assert.equal((await save(bob, 'POST')).status, 405);
+assert.equal((await save(bob, 'PUT', 'same-site')).status, 401);
+assert.equal((await save(bob, 'PUT', null)).status, 401);
+assert.equal((await save(bob)).status, 204);
+assert.equal((await save(bob)).status, 204);
+assert.deepEqual((await me(bob)).saved, [cardC.id], '重复收藏只有一份');
+assert.deepEqual((await me(bob)).cards, [], '收藏没有取得所有权');
+assert.deepEqual((await me(alice)).saved, []);
+assert.equal((await save(alice, 'DELETE')).status, 204);
+assert.equal((await save(bob, 'DELETE', 'same-site')).status, 401);
+const otherDevice = browser();
+await login(otherDevice);
+assert.deepEqual((await me(otherDevice)).saved, [cardC.id], '同一账号换设备能看到，别人不能替我移除');
+assert.equal((await save(otherDevice, 'DELETE')).status, 204);
+assert.deepEqual((await me(bob)).saved, []);
+assert.equal((await save(bob)).status, 204);
+assert.equal((await share(bob)).status, 403, '收藏不授予分享权');
+assert.equal((await bob.call(`/api/cards/${cardC.id}`, { method: 'DELETE' })).status, 403, '收藏不授予删除权');
 const manifest = await (await fetch(`${BASE}/api/layers/${cardC.id}/manifest.json`)).json();
 const valid = JSON.stringify({
   foils: manifest.layers.map(() => ({ type: 'holo', intensity: 0.5 })),
@@ -285,9 +318,57 @@ const valid = JSON.stringify({
 });
 const config = (b, site) =>
   b.call(`/api/cards/${cardC.id}/config`, { method: 'PUT', body: valid, headers: { 'content-type': 'application/json' }, site });
-assert.equal((await config(bob)).status, 403);
+assert.equal((await config(bob)).status, 403, '收藏不授予修改作者配置的权限');
 assert.equal((await config(alice, 'same-site')).status, 403);
 assert.equal((await config(alice)).status, 200, '主人登录着能改配置');
+
+// ---------- 匿名作者：只有原口令能认领，收藏不续期、不改归属 ----------
+const db = new DatabaseSync(env.HOLOCARD_DB);
+const id = '10000000-0000-4000-8000-000000000001';
+const token = '10000000-0000-4000-8000-000000000002';
+const saveAnon = (b) => b.call(`/api/me/saved/${id}`, { method: 'PUT' });
+const claimAnon = async (b, token) => (await b.call('/api/me/claim', {
+  method: 'POST', headers: claimHeaders, body: JSON.stringify({ cards: [{ id, token }] }),
+})).json();
+const original = () => db.prepare('SELECT * FROM cards WHERE id = ?').get(id);
+const relations = () => db.prepare('SELECT COUNT(*) AS n FROM saved_cards WHERE card_id = ?').get(id).n;
+const changeStatus = db.prepare('UPDATE cards SET status = ? WHERE id = ?');
+db.prepare(`INSERT INTO cards (id, status, created_at, updated_at, shared, delete_token, source)
+  VALUES (?, 'done', ?, ?, 1, ?, 'api')`).run(id, Date.now(), Date.now(), token);
+assert.equal((await saveAnon(bob)).status, 404, '接口卡不进入网页收藏');
+db.prepare("UPDATE cards SET source = 'web' WHERE id = ?").run(id);
+for (const state of ['queued', 'running', 'error', 'expired', 'removed', 'deleted']) {
+  changeStatus.run(state, id);
+  assert.equal((await saveAnon(bob)).status, 404, state);
+}
+changeStatus.run('done', id);
+assert.equal(relations(), 0);
+assert.equal((await (await stranger.call(`/api/me?card=${id}`)).json()).canSave, true);
+const before = original();
+assert.equal((await saveAnon(alice)).status, 204);
+assert.equal((await saveAnon(bob)).status, 204);
+assert.equal((await save(bob)).status, 204);
+assert.deepEqual((await me(bob)).saved, [id, cardC.id], '重复收藏不改变顺序');
+assert.deepEqual(await claimAnon(bob, id), { claimed: [] }, '仅凭分享链接不能认领');
+assert.deepEqual(original(), before, '收藏不改动原卡的任何字段');
+changeStatus.run('removed', id);
+assert.deepEqual((await me(bob)).saved, [cardC.id]);
+assert.equal((await saveAnon(bob)).status, 404, '旧收藏也不能绕过下架');
+changeStatus.run('done', id);
+assert.deepEqual((await me(bob)).saved, [id, cardC.id]);
+changeStatus.run('expired', id);
+assert.equal(relations(), 0, '匿名卡过期时清除收藏关系');
+changeStatus.run('done', id);
+assert.equal((await saveAnon(alice)).status, 204);
+assert.equal((await saveAnon(bob)).status, 204);
+assert.deepEqual(await claimAnon(alice, token), { claimed: [id] });
+assert.deepEqual((await me(alice)).saved, [], '凭口令认领后不再重复显示');
+assert.equal(relations(), 1, '只移除认领者本人的收藏');
+assert.deepEqual((await me(bob)).saved, [id, cardC.id]);
+assert.equal((await alice.call(`/api/cards/${id}`, { method: 'DELETE' })).status, 200);
+assert.equal(relations(), 0);
+assert.deepEqual((await me(bob)).saved, [cardC.id]);
+db.close();
 
 // ---------- 个人中心的 API key ----------
 const keys = (b, method = 'GET', site = 'same-origin', path = '/api/me/keys') => b.call(path, { method, site });
@@ -360,6 +441,8 @@ ihUser = { sub: '101', username: 'alice', displayName: 'Alice', avatarUrl: null 
 await login(alice);
 assert.equal((await alice.call(`/api/cards/${cardC.id}`, { method: 'DELETE' })).status, 200, '主人登录着能删');
 assert.deepEqual((await me(alice)).cards, []);
+assert.deepEqual((await me(bob)).saved, [], '作者删除后，收藏自动消失');
+assert.equal((await save(bob)).status, 404);
 
 // ---------- 假登录不能在正式地址开 ----------
 const fake = spawn(process.execPath, [SERVER], {

@@ -99,6 +99,9 @@ export interface ApiKeyRow {
   user_id: string | null;
 }
 
+// 匿名作者的卡也可以收藏。列表、入口和实际写入共用同一条件。
+const SHARED_WEB_CARD = "c.source = 'web' AND c.status = 'done' AND c.shared = 1";
+
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS cards (
   id             TEXT PRIMARY KEY,
@@ -127,6 +130,20 @@ CREATE TABLE IF NOT EXISTS cards (
 );
 CREATE INDEX IF NOT EXISTS cards_status  ON cards(status);
 CREATE INDEX IF NOT EXISTS cards_created ON cards(created_at);
+
+-- 收藏只记链接，不复制层文件，也不改变作者或保留期。
+CREATE TABLE IF NOT EXISTS saved_cards (
+  user_id  TEXT NOT NULL,
+  card_id  TEXT NOT NULL REFERENCES cards(id),
+  saved_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, card_id)
+);
+CREATE INDEX IF NOT EXISTS saved_cards_card ON saved_cards(card_id);
+CREATE TRIGGER IF NOT EXISTS unsave_gone_cards AFTER UPDATE OF status ON cards
+WHEN NEW.status IN ('deleted', 'expired')
+BEGIN
+  DELETE FROM saved_cards WHERE card_id = NEW.id;
+END;
 
 CREATE TABLE IF NOT EXISTS sessions (
   hash       TEXT PRIMARY KEY,
@@ -376,6 +393,43 @@ export class CardDb {
     return Number((row as { n: number }).n);
   }
 
+  /** 只列出还在分享的原卡。下架后隐藏，恢复后重新可见。 */
+  savedCards(userId: string): string[] {
+    const rows = this.#db
+      .prepare(
+        `SELECT c.id FROM saved_cards s JOIN cards c ON c.id = s.card_id
+         WHERE s.user_id = ? AND c.user_id IS NOT s.user_id
+           AND ${SHARED_WEB_CARD}
+         ORDER BY s.saved_at DESC, s.rowid DESC`,
+      )
+      .all(userId) as { id: string }[];
+    return rows.map((row) => row.id);
+  }
+
+  canSaveCard(userId: string | null, id: string): boolean {
+    return this.#db
+      .prepare(`SELECT 1 FROM cards c WHERE c.id = ? AND ${SHARED_WEB_CARD}
+                AND (c.user_id IS NULL OR c.user_id IS NOT ?)`)
+      .get(id, userId) !== undefined;
+  }
+
+  /** 在同一条语句中检查并写入，避免期间原卡被下架。重复收藏不改变排序。 */
+  saveCard(userId: string, id: string): boolean {
+    const result = this.#db
+      .prepare(
+        `INSERT INTO saved_cards (user_id, card_id, saved_at)
+         SELECT ?, c.id, ? FROM cards c
+         WHERE c.id = ? AND ${SHARED_WEB_CARD} AND c.user_id IS NOT ?
+         ON CONFLICT (user_id, card_id) DO UPDATE SET saved_at = saved_cards.saved_at`,
+      )
+      .run(userId, Date.now(), id, userId);
+    return Number(result.changes) > 0;
+  }
+
+  unsaveCard(userId: string, id: string): void {
+    this.#db.prepare('DELETE FROM saved_cards WHERE user_id = ? AND card_id = ?').run(userId, id);
+  }
+
   /** 这个账号名下还在的卡，最新的在前 */
   userCards(userId: string): string[] {
     const rows = this.#db
@@ -397,6 +451,7 @@ export class CardDb {
         "UPDATE cards SET user_id = ?, delete_token = ?, updated_at = ? WHERE id = ? AND user_id IS NULL AND delete_token = ? AND source = 'web'",
       )
       .run(userId, newToken, Date.now(), id, oldToken);
+    if (result.changes) this.unsaveCard(userId, id);
     return Number(result.changes) > 0;
   }
 

@@ -6,7 +6,7 @@ import './pearl-drift.css';
 import { loadLayerSet } from '../../src/format/io';
 import type { LayerSet } from '../../src/format/types';
 import { applyTranslations, lang, LANGS, onLangChange, setLang, type Lang } from '../../src/i18n';
-import { account, isMine, loadMe } from './api';
+import { account, isMine, isSaved, loadMe } from './api';
 import { initAlbums, openAlbums } from './albums-ui';
 import { initAccount, openAccount, refreshAccountButton } from './account-ui';
 import { hideActions, isExporting, relabelActions, showActions } from './actions';
@@ -160,10 +160,10 @@ function markSeen(id: string): void {
 
 /**
  * 分享链接要不要先出卡包：别人分享的卡、在这台设备上第一次打开才出。
- * 自己做的卡、开过包的卡直接看；截图和导出用的 render 页面、「减少动态效果」下也不出
+ * 自己做的卡、已收藏或开过包的卡直接看；截图和导出用的 render 页面、「减少动态效果」下也不出
  */
 function sharedPackDue(id: string): boolean {
-  return route.mode === 'card' && !isMine(id) && !reducedMotion() && !seenCards().includes(id);
+  return route.mode === 'card' && !isMine(id) && !isSaved(id) && !reducedMotion() && !seenCards().includes(id);
 }
 
 /** 按路由决定首屏加载什么 */

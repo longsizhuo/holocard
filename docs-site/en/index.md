@@ -62,7 +62,7 @@ After upload, a card pack appears at the right end of the deck. When processing 
 
 The new card rises out of the pack and spins once into view. Opening a pack plays sound effects; while a pack is present, a "Pack sounds" button appears at the bottom right of the deck to mute them, and the choice is remembered on the device. With the system's "Reduce motion" setting on, no animation plays and the card is shown directly.
 
-A card someone else shared also opens with a pack the first time it is viewed on a device; afterwards it opens directly.
+A shared card opens in a pack the first time you view it on a device. Cards you have saved or already opened appear directly.
 
 ### Switching cards in the deck
 
@@ -139,19 +139,25 @@ The card's reference orientation slowly follows how the phone is held: when the 
 
 ### My album
 
-The album shows the cards you have made in a grid, newest first; nothing needs to be added by hand. It is opened from the account panel: click "Sign in" at the top right of the header (your avatar and name once signed in), then "Open album". On deployments without sign-in, the header button is "My album" and opens the album directly. Click a thumbnail to open that card's page, where it can be shared, exported or deleted. Expired or deleted cards show "Expired".
+The album shows the cards you have made in a grid, newest first; nothing needs to be added by hand. It is opened from the account panel: click "Sign in" at the top right of the header (your avatar and name once signed in), then "Open album". On deployments without sign-in, the header button is "My album" and opens the album directly. Select a thumbnail to open the card. You can share, export or delete cards you own. Expired or deleted cards show "Expired".
 
 Without signing in, the album is a local record: it is built from the delete keys stored in this device's browser and is visible only on this device.
 
 ### Signing in
 
-HoloCard supports signing in with an [involutionhell](https://involutionhell.com) account. Signing in is optional; everything works without it. Sign in from the account panel (the "Sign in" button at the top right of the header) or with "Sign in with involutionhell" at the top of the album. HoloCard receives only the account's id, name and avatar, not the email address.
+HoloCard supports signing in with an [involutionhell](https://involutionhell.com) account. You can create and share cards without signing in. Sign in from the account panel (the "Sign in" button at the top right of the header) or with "Sign in with involutionhell" at the top of the album. HoloCard receives only the account's id, name and avatar, not the email address.
 
 After signing in:
 
 - The album title becomes "My online album" and lists the cards in the account, plus cards on this device that have not yet been added to it.
 - Cards made while signed in go straight into the account and can be viewed, shared and deleted from any device after signing in.
-- Cards in an account do not expire.
+- Cards you own in your account do not expire.
+
+### Saving a shared card
+
+Open a shared link and select "Save to album". If prompted, select "Sign in to save" and confirm once you return to the card. Sign in on any device to find the card under "Saved cards" in "My online album". Select "Remove from saved" on the card page to remove your link.
+
+Saving a link does not copy the card, change its retention period or grant permission to manage it. Deleted, expired and unavailable cards disappear from the album.
 
 ### Adding this device's cards to the account
 
@@ -168,7 +174,7 @@ When not signed in, the panel contains the sign-in entry and "My album" (the num
 When signed in, the header button shows your avatar and name, and the panel contains:
 
 - Account details and "Sign out".
-- "My online album": the number of cards in the account; "Open album" opens the album.
+- "My online album" shows separate counts for cards you own and cards you saved. Select "Open album" to view them.
 - "Public API": a link to the API docs, usage over the last 24 hours, and the account's keys. "Request an API key" issues a new key, shown only once. An account can hold up to 10 keys at a time, all sharing one quota; if you lose track of a key, simply request another, and click "Revoke" on keys no longer in use. See the [API docs](/en/api/) for usage and the [player](/en/player/) for showing API-generated cards on a web page.
 
 ## Card masks

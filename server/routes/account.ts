@@ -1,5 +1,5 @@
 /**
- * 账号相关的路由：/auth/*（登录、回调、退出）和 /api/me/*（当前账号、认领、个人中心的 API key）
+ * 账号相关的路由：/auth/*（登录、回调、退出）和 /api/me/*（当前账号、认领、收藏、个人中心的 API key）
  */
 
 import type { Claimed, KeyCreated, Me, MyKeys } from '../../src/api';
@@ -161,17 +161,42 @@ function loginFailed(req: IncomingMessage, res: ServerResponse, url: URL, next: 
 
 /*
  * 当前登录的账号，和它名下的卡（卡册用）。
- *   GET  /api/me         { login: 开没开登录, user: 账号或 null, cards: 名下还在的卡，最新的在前 }
+ *   PUT / DELETE /api/me/saved/<id>   收藏或取消收藏，只操作当前账号的关联
+ *   GET  /api/me         { login: 开没开登录, user: 账号或 null, cards: 名下还在的卡, saved: 收藏, canSave: 当前卡是否可收藏 }
  *   POST /api/me/claim   { cards: [{ id, token }] } 把这台设备上的卡（凭口令）认领到账号下，返回认领成功的 id
  */
 export async function handleMe(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
   const session = sessionOf(req);
   if (req.method === 'GET' && url.pathname === '/api/me') {
+    const id = url.searchParams.get('card') ?? '';
     json(res, 200, {
       login: LOGIN_ENABLED,
       user: session ? { id: session.user_id, name: session.name, avatar: session.avatar } : null,
       cards: session ? db.userCards(session.user_id) : [],
+      saved: session ? db.savedCards(session.user_id) : [],
+      canSave: LOGIN_ENABLED && /^[0-9a-f-]{36}$/.test(id) && db.canSaveCard(session?.user_id ?? null, id),
     } satisfies Me);
+    return;
+  }
+  const savedId = /^\/api\/me\/saved\/([0-9a-f-]{36})$/.exec(url.pathname)?.[1];
+  if (savedId) {
+    if (req.method !== 'PUT' && req.method !== 'DELETE') {
+      methodNotAllowed(res, 'PUT, DELETE');
+      return;
+    }
+    if (!LOGIN_ENABLED || !session || !sameOrigin(req)) {
+      fail(res, 401, 'login_required', '要先登录');
+      return;
+    }
+    if (req.method === 'PUT') {
+      if (!db.saveCard(session.user_id, savedId)) {
+        fail(res, 404, 'card_not_found', '这张卡不可收藏');
+        return;
+      }
+    } else {
+      db.unsaveCard(session.user_id, savedId);
+    }
+    res.writeHead(204).end();
     return;
   }
   if (req.method === 'POST' && url.pathname === '/api/me/claim') {

@@ -106,7 +106,7 @@ The site frontend, i.e. holocard.longsizhuo.com.
 | `api.ts` | Client of the layering service: submit and poll, delete-token records, share, author config, account and key endpoints. Decides when to fall back to the in-browser pipeline |
 | `deck.ts` | The card strip on the home page: cards made in this visit, a pack shown while uploading, replaced by the new card after opening |
 | `pack.ts` / `pack-gl.ts` / `pack-art.ts` | Card packs. `pack.ts` is the shared interface and shell; `pack-gl.ts` is the WebGL 3D foil bag; `pack-art.ts` draws the flat fallback without WebGL |
-| `albums-ui.ts` | "My albums": cards made on this device (plus the account's cards when signed in), a native `<dialog>` that opens straight to the grid |
+| `albums-ui.ts` | "My albums": cards made on this device and, when signed in, account cards and saved links, a native `<dialog>` that opens straight to the grid |
 | `account-ui.ts` | Account panel: signed-in account, sign-out, album entry, and requesting, monitoring and revoking public API keys |
 | `export.ts` | Exported animations: picks GIF / motion photo / APNG by device, submits and waits for the server; the layered PSD goes through here too |
 | `sfx.ts` | Pack sound effects synthesised with Web Audio; the on/off switch is stored locally |
@@ -162,7 +162,7 @@ The layering service is one Node process that serves the frontend's static files
 | `routes/cards.ts` | Card endpoints for the website: upload, job status, sharing, export, author config, deletion, layer files and thumbnails, `/models/` weights |
 | `routes/static.ts` | Last entry of the route table, the site itself: pages in the request language, OG tags for the home and share pages, `robots.txt`, `sitemap.xml`, trailing slash for documentation directories |
 | `routes/service.ts` | Health check `GET /api/health`, performance beacon `POST /api/perf` |
-| `routes/account.ts` | `/auth/*` sign-in and sign-out; `/api/me/*` current account, claiming and API keys in the account panel |
+| `routes/account.ts` | `/auth/*` sign-in and sign-out; `/api/me/*` current account, claiming, saved cards and API keys in the account panel |
 | `routes/v1.ts` | The public API `/v1` |
 | `routes/cardmask.ts` | Card masks `/api/cardmask`: upload, status, mask files |
 | `routes/lineart.ts` | Line art `/api/lineart`: upload, status, line art and subject mask |
@@ -212,7 +212,7 @@ All three routes share one `web/index.html` (`web/site/route.ts`):
 | Path | Mode | Description |
 |---|---|---|
 | `/` | `demo` | Home page card strip; upload and tuning |
-| `/c/<id>` | `card` | A shared card. On the first visit from a device it opens with a card pack (remembered in `localStorage` under `holocard:seen`) |
+| `/c/<id>` | `card` | A shared card. Saved cards open directly. Other shared cards open with a pack on the first visit from a device (remembered in `localStorage` under `holocard:seen`) |
 | `/render/<id>` | `render` | A bare render page with a fixed pose, used by the server for share images and exported animations; loads no analytics |
 
 When serving a page, the server replaces static text for the request language and injects the card's OG / Twitter tags into `/c/<id>`.
@@ -256,7 +256,7 @@ Retention is computed in `server/store/cards.ts`:
 |---|---|
 | Not shared | `HOLOCARD_TTL_MS` from creation (7 days by default) |
 | Shared | Counted from the last visit; each doubling of hits adds a step (7 days × 2ⁿ), up to 5 steps, i.e. 112 days |
-| In an account | Never expires |
+| Owned by an account | Never expires |
 | Public API | 24 hours after submission |
 
 ### Card ownership
@@ -292,7 +292,8 @@ Sign-in is optional and is enabled when an IH client secret (`HOLOCARD_SSO_SECRE
 | `GET /auth/login` | Creates the state and PKCE verifier and redirects to the IH authorization page |
 | `GET /auth/callback` | Checks the state, exchanges the code, client secret and PKCE verifier with the IH backend for the user, and starts a session |
 | `POST /auth/logout` | Ends the session |
-| `GET /api/me` | Whether sign-in is enabled, the current account, and the account's live cards |
+| `GET /api/me` | Sign-in availability, current account, owned cards (`cards`) and saved links (`saved`). With `?card=<id>`, `canSave` indicates whether the card can be saved |
+| `PUT` / `DELETE /api/me/saved/<id>` | Save or remove a link using a same-origin session. Only live web cards shared by others qualify. The `saved_cards` table stores one link per account and card |
 | `POST /api/me/claim` | Claims cards on this device into the account by their tokens; the old tokens stop working |
 | `GET` / `POST /api/me/keys`, `DELETE /api/me/keys/<id>` | Public API keys in the account panel: usage, request (up to 10 per account, sharing one quota), revoke |
 
