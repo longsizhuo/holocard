@@ -51,7 +51,7 @@ Click the upload button on the page (tooltip "Upload a photo") to choose an imag
 - JPEG, PNG, WebP, AVIF and HEIC are accepted, up to 16 MB each. Images larger than 15 MB are first downscaled in the browser to 4096 px on the longest edge; downscaling also strips EXIF data, including location.
 - Each IP address can submit at most 10 times per 10 minutes.
 - Processing runs on the server; the browser does not download any model. The progress bar shows the current step (queued, finding the subject, estimating depth, splitting layers and filling holes, and so on) and an estimated time remaining.
-- Only when a deployment has no layering server at all (for example, a static-only self-hosted deployment) does processing fall back to the browser, which downloads about 50 MB of model weights the first time. Cards made in the browser are not stored on a server and cannot be shared or exported.
+- Only when a deployment has no layering server at all (for example, a static-only self-hosted deployment) does processing fall back to the browser, which downloads about 50 MB of model weights the first time. Cards made in the browser are not stored on a server and cannot be shared or exported by the server. Local PNG downloads are still available.
 
 ### Opening the pack
 
@@ -89,6 +89,14 @@ The panel next to the card adjusts the current card:
 While a slider is dragged or a foil is changed, the card turns to the angle where the halo is brightest and returns after a moment, so the change is visible.
 
 Changes made by the card's owner are saved to the server automatically about one second after the last change. The share page, the share preview image and exported animations all use the saved configuration. Changes made on someone else's card affect only the local view and are not saved. The "Parallax" switch is also remembered on the device and applies to cards that have no saved parallax setting.
+
+### Card text and screenshot
+
+Open “Card text and screenshot” to enter a name, HP (a whole number from 0 to 999), a move and a short description. All fields are optional. The name and HP appear at the top of the card, with the move and description at the bottom. The preview updates as you type. “Clear” removes the text from the current card.
+
+“Save front as PNG” combines the image layers and text in your browser and preserves the picture’s aspect ratio. To capture the tilt or animated lighting, use your device’s screenshot feature.
+
+Each card keeps its own draft while you switch cards. Reloading or closing the page clears all drafts. Text stays on the device and is excluded from share links, social previews, animations, PSD and GLB files.
 
 ### Sharing
 
