@@ -1,3 +1,8 @@
+---
+title: Make, customize and share layered holo cards
+description: Learn how to turn a photo into a layered holo card, choose foil effects, preview the card as it tilts and share it with others. Explore tools and player setup.
+---
+
 # Introduction and usage
 
 HoloCard turns a photo into an interactive layered holo card. After upload, the server splits the image into foreground, midground and background layers and assigns each layer its own foil; as the card tilts on the page, the foils shift with the angle. Live site: <https://holocard.longsizhuo.com>.

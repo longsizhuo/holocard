@@ -119,8 +119,9 @@ export function localizeHtml(html: string, lang: Lang): string {
     .replace(/<html lang="[^"]*"/, `<html lang="${LANG_TAG[lang]}"`)
     .replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(t('meta.title'))}</title>`)
     .replace(
-      /<meta name="description" content="[^"]*"/,
-      `<meta name="description" content="${escapeHtml(t('meta.description'))}"`,
+      /<meta name="description" content="[^"]*"( data-i18n-content="([\w.-]+)")?/,
+      (_tag, attr = '', key = 'meta.description') =>
+        `<meta name="description" content="${escapeHtml(t(key))}"${attr}`,
     )
     .replace(
       /<([a-z][a-z0-9]*)\b([^>]*?)\sdata-i18n="([\w.-]+)"([^>]*)>([^<]*)<\/\1>/g,

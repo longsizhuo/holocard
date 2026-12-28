@@ -115,7 +115,8 @@ assert.equal((await fetch(`${BASE}/api/lineart/${id}/nope.png`)).status, 404, '�
 const page404 = await fetch(`${BASE}/lineart?lang=en`);
 assert.equal(page404.status, 200);
 const html = await page404.text();
-assert.match(html, /<title data-i18n="lineart.title">Line art — HoloCard<\/title>/, '英文页面的标题');
+assert.match(html, /<title data-i18n="lineart.title">Extract line art from illustrations as transparent PNGs — HoloCard<\/title>/, '英文页面的标题');
+assert.match(html, /<meta name="description" content="Extract line art from an illustration,/, '线稿页有独立的英文描述');
 assert.match(html, /data-i18n-html="lineart.creditHtml">Line art models: <a href="https:\/\/github.com\/ljsabc\/MangaLineExtraction_PyTorch"/, '页脚写的是线稿模型的出处');
 assert.doesNotMatch(html, /pokemon-cards-css/, '页脚不提 pokemon-cards-css');
 

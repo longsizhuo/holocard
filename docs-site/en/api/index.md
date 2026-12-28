@@ -1,3 +1,8 @@
+---
+title: HoloCard API reference for images and masks
+description: Get an API key, submit an image and check job status. Read the card manifest, download layer images, create foil masks and handle quotas and error responses.
+---
+
 # HoloCard API
 
 The HoloCard API converts a photo into a layered holographic card and returns a card manifest together with the layer images. Use [`@holocard/player`](/en/player/) to render the result on any web page.

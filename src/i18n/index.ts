@@ -57,7 +57,8 @@ export function onLangChange(listener: (lang: Lang) => void): () => void {
 export function applyTranslations(root: ParentNode = document): void {
   document.documentElement.lang = LANG_TAG[current];
   document.title = t('meta.title');
-  document.querySelector('meta[name="description"]')?.setAttribute('content', t('meta.description'));
+  const description = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+  if (description) description.content = t((description.dataset['i18nContent'] ?? 'meta.description') as MessageKey);
 
   for (const el of root.querySelectorAll<HTMLElement>('[data-i18n]')) {
     el.textContent = t(el.dataset['i18n'] as MessageKey);
