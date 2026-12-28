@@ -150,6 +150,29 @@
           </div>
 
           <div class="panel__scroll">
+            <details class="card-text" id="card-text" hidden>
+              <summary class="more__head" data-i18n="cardText.title">卡面文字与截图</summary>
+              <div class="card-text__fields">
+                <label><span data-i18n="cardText.name">名字</span>
+                  <input id="card-name" maxlength="16" autocomplete="off" />
+                </label>
+                <label><span data-i18n="cardText.hp">HP</span>
+                  <input id="card-hp" inputmode="numeric" pattern="[0-9]{1,3}" autocomplete="off" aria-describedby="card-text-error" />
+                </label>
+                <label><span data-i18n="cardText.move">招式</span>
+                  <input id="card-move" maxlength="22" autocomplete="off" />
+                </label>
+                <label><span data-i18n="cardText.description">一句描述</span>
+                  <input id="card-description" maxlength="48" autocomplete="off" />
+                </label>
+              </div>
+              <small class="field__hint" id="card-text-error" role="alert"></small>
+              <div class="card-text__actions">
+                <button class="export__btn" type="button" id="card-png" data-i18n="cardText.png">下载正面截图（PNG）</button>
+                <button class="export__more" type="button" id="card-clear" data-i18n="cardText.clear">清空</button>
+              </div>
+              <small class="field__hint" data-i18n="cardText.hint">文字仅在本页预览和 PNG 中显示，刷新后清空。PNG 不含动态光效。</small>
+            </details>
             <div id="foil-list"></div>
 
             <!-- 调参是次要动作，默认折起来，省下的高度留给卡片 -->

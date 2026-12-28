@@ -10,6 +10,7 @@ import { account, isMine, isSaved, loadMe } from './api';
 import { initAlbums, openAlbums } from './albums-ui';
 import { initAccount, openAccount, refreshAccountButton } from './account-ui';
 import { hideActions, isExporting, relabelActions, showActions } from './actions';
+import { showCardText } from './card-text';
 import { Deck } from './deck';
 import { reducedMotion } from './pack';
 import { initTracking, pageView, track } from './track';
@@ -47,6 +48,7 @@ function show(set: LayerSet, id: string | null = null): void {
   panel.classList.remove('is-pack');
   showActions(id);
   tune(set, id);
+  if (route.mode !== 'render' && card.element) showCardText(set, card.element);
 }
 
 /** 卡带停在卡包上：还没有卡可调、可分享，面板上跟卡有关的先收起来 */

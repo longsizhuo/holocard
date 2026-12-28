@@ -2,6 +2,7 @@
 
 import { lang, t, type Lang, type MessageKey } from '../../src/i18n';
 import { account, canSaveCard, deleteCard, isMine, isSaved, loginHref, setCardSaved, shareCard } from './api';
+import { hideCardText } from './card-text';
 import { forgetSession } from './deck';
 import {
   blockingInAppBrowser,
@@ -83,6 +84,7 @@ export function showActions(id: string | null): void {
 }
 
 export function hideActions(): void {
+  hideCardText();
   saveBox.hidden = true;
   shareBox.hidden = true;
   exportBox.hidden = true;

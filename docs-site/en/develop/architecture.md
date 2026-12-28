@@ -96,6 +96,7 @@ The site frontend, i.e. holocard.longsizhuo.com.
 |---|---|
 | `main.ts` | Page entry: creates the deck, wires the panel parts to the current card, switches language, and loads the first screen for the three routes |
 | `tuning.ts` | The page's single HoloCard and the tuning panel (parallax, halo, animated effects, per-layer foils); saves the owner's changes to the server and tracks which card the panel shows |
+| `card-text.ts` | Per-card text drafts, the lettering overlay and local PNG screenshots |
 | `actions.ts` | Actions on the current card: share, delete, export animation |
 | `upload.ts` | Upload area: shrinks oversized images in the browser, sends them to the server for layering, falls back to the in-browser pipeline when there is no server |
 | `progress.ts` | Progress bar and remaining time while a card is being made |
